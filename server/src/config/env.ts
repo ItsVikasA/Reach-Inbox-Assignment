@@ -59,5 +59,6 @@ export const env = {
   // Derived, not configured: one secret rules sessions; secure cookies only in production.
   jwtSecret: parsed.data.SESSION_SECRET,
   cookieSecure: parsed.data.NODE_ENV === 'production',
-  cookieSameSite: 'lax' as const,
+  // The client and API are separate Render services, so production requests need a cross-origin cookie.
+  cookieSameSite: parsed.data.NODE_ENV === 'production' ? ('none' as const) : ('lax' as const),
 };
