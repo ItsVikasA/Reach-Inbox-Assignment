@@ -18,6 +18,7 @@ export async function health(_req: Request, res: Response) {
     await esClient.ping();
     services.elasticsearch = 'up';
   } catch { /* down */ }
-  const allUp = Object.values(services).every((v) => v === 'up');
+  // Elasticsearch powers optional search; database and Redis are required by the API.
+  const allUp = services.database === 'up' && services.redis === 'up';
   return res.status(allUp ? 200 : 503).json({ status: allUp ? 'ok' : 'degraded', services, env: env.NODE_ENV });
 }
