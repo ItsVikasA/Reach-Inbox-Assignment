@@ -1,4 +1,4 @@
-import { Worker, Job } from 'bullmq';
+import { DelayedError, Worker, Job } from 'bullmq';
 import { redisConnection } from '../config/redis';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
@@ -55,9 +55,9 @@ async function processJob(job: Job<EmailJobData>): Promise<void> {
   if (allowedAt > nowMs) {
     const waitMs = allowedAt - nowMs;
     logger.info({ emailId, waitMs }, 'Deferring for minimum delay');
-    await job.moveToDelayed(Date.now() + waitMs, job.token);
     await prisma.email.update({ where: { id: email.id }, data: { status: 'SCHEDULED' } });
-    return;
+    await job.moveToDelayed(Date.now() + waitMs, job.token);
+    throw new DelayedError();
   }
 
   // 2) Hourly quota (Redis Lua, multi-worker safe).
@@ -65,13 +65,13 @@ async function processJob(job: Job<EmailJobData>): Promise<void> {
   if (!quota.allowed) {
     const waitMs = msUntilNextHour();
     logger.info({ emailId, senderId: email.senderId, limit: hourlyLimit }, 'Hourly limit hit, rescheduling to next hour');
-    await job.moveToDelayed(Date.now() + waitMs, job.token);
     await prisma.email.update({ where: { id: email.id }, data: { status: 'SCHEDULED' } });
     await updateEmailDoc(email.id, { status: 'SCHEDULED' });
     // Real Slack API call (fire and forget, never fails the job).
     const senderEmail = email.sender?.email || email.senderId;
     void notifyHourlyLimit(email.userId, senderEmail, hourlyLimit);
-    return;
+    await job.moveToDelayed(Date.now() + waitMs, job.token);
+    throw new DelayedError();
   }
 
   // 3) Send via Ethereal SMTP.
@@ -112,6 +112,7 @@ export function startWorker(): Worker {
   worker = new Worker('email-send', processJob, {
     connection: redisConnection as any,
     concurrency: env.WORKER_CONCURRENCY,
+    lockDuration: 120_000,
   });
   worker.on('completed', (job) => logger.info({ jobId: job.id }, 'Worker job completed'));
   worker.on('failed', (job, err) => logger.error({ jobId: job?.id, err }, 'Worker job failed'));
