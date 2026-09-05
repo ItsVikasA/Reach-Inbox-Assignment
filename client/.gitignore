@@ -1,0 +1,6 @@
+# Client-local generated files are covered here as well as by the root ignore rules.
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
