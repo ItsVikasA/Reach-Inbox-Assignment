@@ -197,7 +197,8 @@ subject word, body word. Only your userId's docs return. Direct API:
 | ES `ENOTFOUND`/search fallback | `docker compose up -d elasticsearch`, wait 30s (single-node bootstrap), check `/_cluster/health` |
 | Google `redirect_uri_mismatch` | Redirect URI must exactly match console entry |
 | Slack `invalid_client` | Wrong ID/secret or redirect URI; re-copy, restart backend |
-| Ethereal auth fail | Regenerate account, update `.env` + `server/.env`, restart |
+| SMTP `Connection timeout` on Render (jobs stuck Active ~2 min) | Render blocks outbound SMTP ports — no SMTP provider can work there. Set `BREVO_API_KEY` + `MAIL_FROM` (verified Brevo sender) in the Render dashboard env and redeploy; the server logs `emailProvider: brevo-https` on boot and sends over HTTPS (port 443) instead. Local dev without the key keeps using Ethereal SMTP. |
+| Ethereal auth fail | Regenerate account, update `server/.env`, restart |
 | Bull Board 401 | Use `BULL_BOARD_USERNAME/PASSWORD` via browser basic-auth prompt |
 | Prisma `DATABASE_URL` missing | Copy root `.env` → `server/.env` |
 | Port in use (5000/5173/9200) | Stop conflicting process or change port in `.env`/compose |

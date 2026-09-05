@@ -5,7 +5,7 @@ import { logger } from "../config/logger";
 import { prisma } from "../config/prisma";
 import { EmailJobData } from "../queues/emailQueue";
 import { reserveSendSlot, tryConsumeHourlyQuota } from "../services/rateLimit";
-import { sendEmailViaSmtp } from "../integrations/smtp/mailer";
+import { sendEmail } from "../integrations/smtp/mailer";
 import { updateEmailDoc } from "../integrations/elasticsearch/emailIndex";
 import { postSlackMessage } from "../integrations/slack/slack";
 import { decrypt } from "../utils/crypto";
@@ -104,10 +104,10 @@ async function processJob(job: Job<EmailJobData>): Promise<void> {
     throw new DelayedError();
   }
 
-  // 3) Send via Ethereal SMTP.
+  // 3) Send (Ethereal SMTP locally, Brevo HTTPS on Render — see mailer dispatcher).
   try {
     if (!email.sender) throw new Error("Sender no longer exists");
-    const result = await sendEmailViaSmtp(
+    const result = await sendEmail(
       email.sender as any,
       email.recipient,
       email.subject,
@@ -135,8 +135,8 @@ async function processJob(job: Job<EmailJobData>): Promise<void> {
   } catch (err: any) {
     const message = err?.message || "SMTP send failed";
     logger.error({ err, emailId }, "SMTP send failed");
-    // Invalid recipient => fail fast, don't retry forever.
-    if (/invalid|rejected|no such user/i.test(message)) {
+    // Invalid recipient / permanent provider error (e.g. Brevo 4xx) => fail fast, don't retry forever.
+    if (err?.permanent || /invalid|rejected|no such user/i.test(message)) {
       await prisma.email.update({
         where: { id: email.id },
         data: { status: "FAILED", errorMessage: message },

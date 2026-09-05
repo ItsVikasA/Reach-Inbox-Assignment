@@ -5,10 +5,12 @@ import { prisma } from './config/prisma';
 import { redis } from './config/redis';
 import { esClient, ensureEmailIndex } from './config/elasticsearch';
 import { reconcileQueueOnStartup } from './queues/reconcile';
+import { emailProviderName } from './integrations/smtp/mailer';
 import { startWorker } from './workers/emailWorker';
 
 async function main() {
   logger.info('Validating environment...');
+  logger.info({ emailProvider: emailProviderName() }, 'Email delivery mode');
 
   // Verify infra (Postgres / Redis / Elasticsearch) for /api/health + startup logs.
   try {

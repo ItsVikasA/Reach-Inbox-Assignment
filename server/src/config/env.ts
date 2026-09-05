@@ -45,6 +45,14 @@ const envSchema = z.object({
   // Ethereal test-mailbox credentials (YOU fill these — create at https://ethereal.email/create).
   ETHEREAL_SMTP_USER: z.string().default(''),
   ETHEREAL_SMTP_PASSWORD: z.string().default(''),
+
+  // Production email delivery over HTTPS (Render blocks outbound SMTP ports, so SMTP
+  // always times out there regardless of provider). Set this on Render; leave empty locally
+  // to keep using Ethereal SMTP. Free at brevo.com (300 emails/day).
+  BREVO_API_KEY: z.string().default(''),
+  // From address used with the HTTPS provider. Must be a sender verified in Brevo
+  // (Brevo dashboard > Senders & IP). Falls back to the Sender row's email when empty.
+  MAIL_FROM: z.string().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);
